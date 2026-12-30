@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Techimation — Character Video &amp; 3D Text Studio</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="theme-fx-canvas" class="theme-fx-canvas" aria-hidden="true"></canvas>
+    <!-- LANDING PAGE -->
+    <div id="landing-page" class="landing">
+      <canvas id="landing-bg-canvas" class="landing-bg"></canvas>
+
+      <header class="landing-nav">
+        <div class="nav-brand">
+          <svg class="brand-svg" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="24" height="24" rx="6" stroke="currentColor" stroke-width="1.6" />
+            <path d="M8 9H20M14 9V20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <circle cx="19.5" cy="18.5" r="2.2" fill="var(--accent)" />
+          </svg>
+          <span class="nav-wordmark">TECHIMATION</span>
+          <span class="nav-tag">STUDIO 1.0</span>
+        </div>
+
+        <div class="nav-actions">
+          <button id="theme-toggle-landing" class="icon-pill theme-toggle-btn" title="Switch Light / Dark theme" aria-label="Toggle theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <span class="theme-label">Dark</span>
+          </button>
+          <button id="nav-open-studio" class="btn-nav-cta">Open Studio</button>
+        </div>
+      </header>
+
+      <main class="landing-inner">
+        <div class="landing-copy">
+          <div class="landing-kicker">
+            <span class="kicker-dot"></span>
+            REAL-TIME ASCII &amp; 3D SDF TYPOGRAPHY
+          </div>
+
+          <h1 id="landing-title" class="landing-title" aria-label="TECHIMATION">TECHIMATION</h1>
+
+          <p class="landing-sub">
+            Convert videos, portraits, and custom phrases into crisp
+            <strong>character-art reels</strong> and <strong>volumetric 3D text sculptures</strong>
+            directly in your browser.
+          </p>
+
+          <div class="landing-actions">
+            <button id="enter-rose-btn" class="btn-hero btn-hero-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+              <span>Launch 3D Text Maker</span>
+            </button>
+            <button id="enter-ascii-btn" class="btn-hero btn-hero-secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              <span>Open Character Video</span>
+            </button>
+          </div>
+
+          <div class="feature-grid">
+            <div class="feature-card">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a4 4 0 0 1 4 4c0 2-1.5 3.5-4 5-2.5-1.5-4-3-4-5a4 4 0 0 1 4-4Z"/><path d="M12 11v11"/><path d="M12 17c3 0 5-1.5 5-4-2.5 0-4 1-5 4Z"/></svg>
+              <div>
+                <strong>10+ 3D Sculptures</strong>
+                <span>Rose, Heart, Butterfly, Photo 3D</span>
+              </div>
+            </div>
+            <div class="feature-card">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 15l3-3 3 3 4-4 2 2"/></svg>
+              <div>
+                <strong>Text-Clipped Photos</strong>
+                <span>2048p HD detail inside strokes</span>
+              </div>
+            </div>
+            <div class="feature-card">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 18h6"/></svg>
+              <div>
+                <strong>Auto Ratio Export</strong>
+                <span>Matches upload aspect in MP4</span>
+              </div>
+            </div>
+            <div class="feature-card">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+              <div>
+                <strong>Zero Server Storage</strong>
+                <span>100% private client-side engine</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="landing-visual">
+          <div class="frame-corner tl"></div>
+          <div class="frame-corner tr"></div>
+          <div class="frame-corner bl"></div>
+          <div class="frame-corner br"></div>
+          <div class="visual-meta-top">LIVE 3D SDF // ROSE SCULPTURE</div>
+          <canvas id="landing-rose-canvas"></canvas>
+          <div class="landing-visual-hint">Drag to orbit &bull; Scroll to zoom</div>
+        </div>
+      </main>
+    </div>
+
+    <!-- STUDIO APPLICATION -->
+    <div class="app" id="studio-app" style="display: none;">
+      <aside class="sidebar">
+        <div class="brand">
+          <svg class="brand-svg" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="24" height="24" rx="6" stroke="currentColor" stroke-width="1.6" />
+            <path d="M8 9H20M14 9V20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <circle cx="19.5" cy="18.5" r="2.2" fill="var(--accent)" />
+          </svg>
+          <div class="brand-info">
+            <h1>Techimation</h1>
+            <p>Character &amp; 3D Studio</p>
+          </div>
+          <button id="theme-toggle-studio" class="btn-icon" title="Switch Light / Dark theme" aria-label="Toggle theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+          <button id="btn-back-home" class="btn-mini home-btn" title="Back to Home">Home</button>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="ascii">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            <span>Character Video</span>
+          </button>
+          <button class="tab-btn" data-tab="rose">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+            <span>3D Text Maker</span>
+          </button>
+        </div>
+
+        <!-- ASCII / SPECIAL CHAR CONTROLS -->
+        <section id="panel-ascii" class="panel active">
+          <div class="control-group">
+            <label>Source Media (Auto Matches Ratio)</label>
+            <div class="btn-row">
+              <label class="btn btn-primary file-btn">
+                Upload Media
+                <input type="file" id="ascii-file" accept="video/*,image/*" hidden />
+              </label>
+              <button id="ascii-webcam" class="btn btn-secondary">Webcam</button>
+            </div>
+            <button id="ascii-demo" class="btn btn-ghost full-width">Load Built-in Demo</button>
+          </div>
+
+          <div class="control-group">
+            <label for="ascii-preset">Character Style Preset</label>
+            <select id="ascii-preset">
+              <option value="special">Special Chars (/*-!@#$%^&amp;*())</option>
+              <option value="ultra">Ultra Detailed ASCII (70 Levels)</option>
+              <option value="dense">Classic ASCII (@%#*+=-:. )</option>
+              <option value="matrix">Matrix (01/*-+)</option>
+              <option value="blocks">Solid Blocks</option>
+              <option value="love">Custom Phrase (I LOVE YOU)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label for="ascii-chars">Active Characters</label>
+            <input type="text" id="ascii-chars" value=" .:-~=+*/!@#$%^&*()" placeholder="Type characters..." />
+          </div>
+
+          <div class="control-group">
+            <label for="ascii-color">Color Palette</label>
+            <select id="ascii-color">
+              <option value="original">Original Full Color</option>
+              <option value="neon">Cyber Gradient</option>
+              <option value="rose">Crimson Rose</option>
+              <option value="matrix">Matrix Green</option>
+              <option value="gold">Amber &amp; Gold</option>
+              <option value="mono">Monochrome White</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="control-group">
+              <label>Char Size: <span id="val-cell">8</span>px</label>
+              <input type="range" id="ascii-cell" min="4" max="24" value="8" />
+            </div>
+            <div class="control-group">
+              <label>Edge Boost: <span id="val-edge">0.35</span></label>
+              <input type="range" id="ascii-edge" min="0" max="1" step="0.05" value="0.35" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="control-group">
+              <label>Contrast: <span id="val-contrast">1.25</span></label>
+              <input type="range" id="ascii-contrast" min="0.5" max="2.5" step="0.05" value="1.25" />
+            </div>
+            <div class="control-group">
+              <label>Brightness: <span id="val-brightness">1.0</span></label>
+              <input type="range" id="ascii-brightness" min="0.4" max="2.0" step="0.05" value="1.0" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="control-group">
+              <label>Motion Trail: <span id="val-trail">0.00</span></label>
+              <input type="range" id="ascii-trail" min="0" max="0.85" step="0.05" value="0" />
+            </div>
+            <div class="control-group">
+              <label>Media Blend: <span id="val-blend">0</span>%</label>
+              <input type="range" id="ascii-blend" min="0" max="0.50" step="0.02" value="0" />
+            </div>
+          </div>
+
+          <div class="control-group toggles">
+            <label class="toggle">
+              <input type="checkbox" id="ascii-clip" />
+              <span>Clip HD Inside Text</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="ascii-glow" />
+              <span>Soft Glow</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="ascii-seq" />
+              <span>Spell Text</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="ascii-invert" />
+              <span>Invert</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- 3D TEXT MAKER CONTROLS -->
+        <section id="panel-rose" class="panel">
+          <div class="control-group">
+            <label for="rose-shape">3D Geometry Preset</label>
+            <select id="rose-shape">
+              <option value="rose">3D Rose (Photo Petals)</option>
+              <option value="heart">3D Beating Heart</option>
+              <option value="butterfly">3D Flapping Butterfly</option>
+              <option value="lotus">3D Blooming Lotus</option>
+              <option value="infinity">3D Infinity Ribbon</option>
+              <option value="galaxy">3D Galaxy &amp; Saturn Rings</option>
+              <option value="diamond">3D Brilliant Diamond</option>
+              <option value="helix">3D DNA Love Helix</option>
+              <option value="photo3d">Photo 3D Volumetric Relief</option>
+              <option value="draw3d">Freehand Draw 3D</option>
+            </select>
+          </div>
+
+          <div class="draw-pad-box" id="draw-pad-box" style="display: none;">
+            <div class="draw-pad-head">
+              <span>Sketch Pad</span>
+              <div class="draw-tools">
+                <button type="button" class="btn-mini stamp-btn" data-stamp="star" title="Star Stamp">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </button>
+                <button type="button" class="btn-mini stamp-btn" data-stamp="heart" title="Heart Stamp">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                </button>
+                <button type="button" class="btn-mini stamp-btn" data-stamp="crown" title="Crown Stamp">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
+                </button>
+                <label class="toggle" title="Mirror horizontal">
+                  <input type="checkbox" id="draw-mirror" checked />
+                  <span>Mirror</span>
+                </label>
+                <input type="color" id="draw-color" value="#e11d48" title="Stroke color" />
+                <button id="draw-clear" class="btn-mini">Clear</button>
+              </div>
+            </div>
+            <canvas id="draw-pad" width="240" height="200"></canvas>
+          </div>
+
+          <div class="control-group">
+            <label for="rose-text">Sculpture Text</label>
+            <input type="text" id="rose-text" value="I LOVE YOU" placeholder="e.g. I LOVE YOU" />
+          </div>
+
+          <div class="control-group">
+            <label>Photos (Petals / Wings / Photo 3D)</label>
+            <label class="btn btn-primary file-btn full-width">
+              Upload Photo(s)
+              <input type="file" id="rose-photos" accept="image/*" multiple hidden />
+            </label>
+            <div id="rose-photo-count" class="hint">No photos uploaded (pure SDF text geometry)</div>
+            <button id="rose-clear-photos" class="btn btn-ghost full-width" style="display: none;">Clear Photos</button>
+          </div>
+
+          <div class="control-group">
+            <label for="rose-anim">Animation Mode</label>
+            <div class="btn-row">
+              <select id="rose-anim" style="flex: 1;">
+                <option value="assemble">Text Build-Up to Bloom</option>
+                <option value="breathe">Breathing Bloom &amp; Wave</option>
+                <option value="orbit">Spin &amp; Petal Dance</option>
+              </select>
+              <button id="rose-replay" class="btn btn-secondary" style="flex: 0 0 auto;">Replay</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="rose-theme">3D Scene Palette</label>
+            <select id="rose-theme">
+              <option value="crimson">Crimson &amp; Gold</option>
+              <option value="neon">Electric Violet &amp; Cyan</option>
+              <option value="midnight">Midnight Cobalt</option>
+              <option value="gold">Warm Amber</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="control-group">
+              <label>Text Boldness: <span id="val-photo-clarity">80</span>%</label>
+              <input type="range" id="rose-photo-clarity" min="0" max="1" step="0.05" value="0.80" />
+            </div>
+            <div class="control-group">
+              <label>Text Size: <span id="val-rose-size">1.0</span></label>
+              <input type="range" id="rose-char-size" min="0.55" max="1.6" step="0.05" value="1.0" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="control-group">
+              <label>Text Flow: <span id="val-rose-flow">3.5</span></label>
+              <input type="range" id="rose-flow" min="0" max="10" step="0.5" value="3.5" />
+            </div>
+            <div class="control-group">
+              <label>Bloom: <span id="val-bloom">0.90</span></label>
+              <input type="range" id="rose-bloom" min="0.25" max="1.35" step="0.05" value="0.90" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>Spin Speed: <span id="val-speed">0.65</span></label>
+            <input type="range" id="rose-speed" min="0" max="2.5" step="0.05" value="0.65" />
+          </div>
+
+          <div class="control-group toggles">
+            <label class="toggle">
+              <input type="checkbox" id="rose-auto-bloom" checked />
+              <span>Breathing Bloom</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="rose-particles" checked />
+              <span>3D Sparks</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- EXPORT / RATIO SETTINGS -->
+        <div class="export-box">
+          <div class="grid-2">
+            <div class="control-group">
+              <label for="aspect-ratio">Aspect Ratio</label>
+              <select id="aspect-ratio">
+                <option value="auto" selected>Auto (Match Upload)</option>
+                <option value="9:16">9:16 Vertical Reel</option>
+                <option value="4:5">4:5 Portrait</option>
+                <option value="1:1">1:1 Square</option>
+                <option value="16:9">16:9 Landscape</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="export-quality">Export Quality</label>
+              <select id="export-quality">
+                <option value="1080" selected>1080p Full HD</option>
+                <option value="720">720p Smooth</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btn-export-auto" class="btn btn-primary full-width">
+            Auto-Export 10s MP4
+          </button>
+
+          <div class="btn-row">
+            <button id="btn-record" class="btn btn-record">Manual Rec</button>
+            <button id="btn-snap" class="btn btn-secondary">Snapshot</button>
+          </div>
+          <div id="rec-status" class="rec-status">Ready to export</div>
+        </div>
+      </aside>
+
+      <main class="stage" id="stage">
+        <div class="stage-hud">
+          <span id="hud-res" class="hud-pill">1080 x 1920 (Auto)</span>
+          <span id="hud-hint" class="hud-pill muted">Drop video or photo anywhere</span>
+        </div>
+
+        <div class="canvas-wrapper" id="canvas-wrapper">
+          <canvas id="ascii-canvas"></canvas>
+          <canvas id="rose-canvas" style="display: none;"></canvas>
+          <div class="drop-overlay" id="drop-overlay">Drop media file to load</div>
+        </div>
+
+        <div class="playback-bar" id="playback-bar" style="display: none;">
+          <button id="btn-play-pause" class="pb-btn" aria-label="Play or pause">
+            <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          </button>
+          <button id="btn-restart-vid" class="pb-btn" aria-label="Restart video">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+          <input type="range" id="vid-scrub" min="0" max="100" step="0.1" value="0" />
+          <span id="vid-time" class="pb-time">0:00 / 0:00</span>
+          <button id="btn-mute-vid" class="pb-btn" title="Mute preview audio" aria-label="Toggle mute">
+            <svg class="icon-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg class="icon-vol-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+          </button>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
