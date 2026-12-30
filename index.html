@@ -7,6 +7,13 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <div id="inapp-banner" class="inapp-banner" style="display: none;">
+      <span class="inapp-text">In-app browser detected — downloads may be blocked here.</span>
+      <div class="inapp-actions">
+        <a id="btn-open-chrome" class="btn-mini inapp-primary" style="display: none;">Open in Chrome</a>
+        <button id="btn-copy-url" class="btn-mini" type="button">Copy Link</button>
+      </div>
+    </div>
     <canvas id="theme-fx-canvas" class="theme-fx-canvas" aria-hidden="true"></canvas>
     <!-- LANDING PAGE -->
     <div id="landing-page" class="landing">
@@ -432,6 +439,13 @@
         <div class="export-modal-actions">
           <a id="modal-dl-link" class="btn btn-download" download>Download Video</a>
           <button id="modal-share" class="btn btn-secondary" style="display: none;">Share / Save to Gallery</button>
+        </div>
+        <div id="modal-inapp-box" class="modal-inapp-box" style="display: none;">
+          <span>Download blocked in this in-app browser?</span>
+          <div class="inapp-actions">
+            <a id="modal-open-chrome" class="btn-mini inapp-primary" style="display: none;">Open in Chrome</a>
+            <button id="modal-copy-url" class="btn-mini" type="button">Copy Link</button>
+          </div>
         </div>
         <p class="export-modal-hint">Tap Download to save to Downloads, or Share to save to Phone Gallery.</p>
       </div>

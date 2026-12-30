@@ -736,18 +736,72 @@ async function shareLastFile() {
 }
 
 function handleSmartDownloadClick(e) {
-  // On iOS Safari, <a download> on blob: URLs doesn't save to Photos; use native Share sheet when available
-  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
-  if (isIos && navigator.canShare && recorder.lastBlob) {
+  const ua = navigator.userAgent || '';
+  const isIos = /iPad|iPhone|iPod/.test(ua);
+  const inApp = isInAppBrowser();
+  if ((isIos || inApp) && navigator.canShare && recorder.lastBlob) {
     try {
       const testFile = new File([recorder.lastBlob], recorder.lastFilename, { type: recorder.lastBlob.type });
       if (navigator.canShare({ files: [testFile] })) {
         e.preventDefault();
         shareLastFile();
+        return;
       }
     } catch {}
   }
+  recStatus.textContent = 'Download started — check browser Downloads!';
 }
+
+function isInAppBrowser() {
+  const ua = navigator.userAgent || '';
+  return /FBAN|FBAV|Instagram|WhatsApp|Telegram|Line\/|Snapchat|Twitter|LinkedInApp|TikTok|BytedanceWebview|MicroMessenger|GSA\/|; wv\)/i.test(ua);
+}
+
+function setupInAppBrowserHelper() {
+  const inApp = isInAppBrowser();
+  const isAndroid = /Android/i.test(navigator.userAgent || '');
+  const bannerEl = document.getElementById('inapp-banner');
+  const openChromeBtn = document.getElementById('btn-open-chrome');
+  const copyUrlBtn = document.getElementById('btn-copy-url');
+  const modalInappBox = document.getElementById('modal-inapp-box');
+  const modalOpenChrome = document.getElementById('modal-open-chrome');
+  const modalCopyUrl = document.getElementById('modal-copy-url');
+
+  const intentUrl = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+
+  if (inApp) {
+    if (bannerEl) bannerEl.style.display = 'flex';
+    if (modalInappBox) modalInappBox.style.display = 'flex';
+  }
+  if (isAndroid) {
+    if (openChromeBtn) {
+      openChromeBtn.href = intentUrl;
+      openChromeBtn.style.display = 'inline-flex';
+    }
+    if (modalOpenChrome) {
+      modalOpenChrome.href = intentUrl;
+      modalOpenChrome.style.display = 'inline-flex';
+    }
+  }
+
+  const copyHandler = async (btn) => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => {
+        btn.textContent = orig;
+      }, 1800);
+    } catch {
+      prompt('Copy this link and open in Chrome / Safari:', location.href);
+    }
+  };
+
+  copyUrlBtn?.addEventListener('click', () => copyHandler(copyUrlBtn));
+  modalCopyUrl?.addEventListener('click', () => copyHandler(modalCopyUrl));
+}
+
+setupInAppBrowserHelper();
 
 downloadLinkEl?.addEventListener('click', handleSmartDownloadClick);
 modalDlLinkEl?.addEventListener('click', handleSmartDownloadClick);
