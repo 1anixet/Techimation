@@ -24,25 +24,18 @@ export class CanvasRecorder {
     }
   }
 
-  getSupportedMimeType(preferMp4Direct = false) {
+  getSupportedMimeType(preferMp4Direct = false, hasAudio = false) {
+    const mp4Candidates = hasAudio
+      ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4']
+      : ['video/mp4;codecs=avc1', 'video/mp4'];
+    const webmCandidates = hasAudio
+      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm']
+      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+
     const types = preferMp4Direct
-      ? [
-          'video/mp4;codecs=avc1,mp4a.40.2',
-          'video/mp4;codecs=avc1',
-          'video/mp4',
-          'video/webm;codecs=vp9,opus',
-          'video/webm;codecs=vp8,opus',
-          'video/webm;codecs=vp9',
-          'video/webm',
-        ]
-      : [
-          'video/webm;codecs=vp9,opus',
-          'video/webm;codecs=vp8,opus',
-          'video/webm;codecs=vp9',
-          'video/webm',
-          'video/mp4;codecs=avc1',
-          'video/mp4',
-        ];
+      ? [...mp4Candidates, ...webmCandidates]
+      : [...webmCandidates, ...mp4Candidates];
+
     for (const t of types) {
       if (MediaRecorder.isTypeSupported(t)) return t;
     }
@@ -69,7 +62,7 @@ export class CanvasRecorder {
     setTimeout(() => URL.revokeObjectURL(url), 8000);
   }
 
-  async start(canvas, { audioTrack = null, durationSec = 0, onTick, onProcessing, onStop, onError } = {}) {
+  async start(canvas, { audioTrack = null, durationSec = 0, bitrate = 8_000_000, onTick, onProcessing, onStop, onError } = {}) {
     if (this.isRecording) return;
     if (this.hasFfmpegServer === null) {
       await this.checkServer();
@@ -83,13 +76,23 @@ export class CanvasRecorder {
     const combinedStream = new MediaStream(tracks);
 
     const preferDirectMp4 = !this.hasFfmpegServer;
-    const mimeType = this.getSupportedMimeType(preferDirectMp4);
+    const mimeType = this.getSupportedMimeType(preferDirectMp4, Boolean(audioTrack));
     const options = mimeType
-      ? { mimeType, videoBitsPerSecond: 12_000_000 }
-      : { videoBitsPerSecond: 12_000_000 };
+      ? { mimeType, videoBitsPerSecond: bitrate }
+      : { videoBitsPerSecond: bitrate };
 
     this.chunks = [];
-    this.mediaRecorder = new MediaRecorder(combinedStream, options);
+    try {
+      this.mediaRecorder = new MediaRecorder(combinedStream, options);
+    } catch {
+      try {
+        this.mediaRecorder = new MediaRecorder(combinedStream, { videoBitsPerSecond: bitrate });
+      } catch {
+        this.mediaRecorder = new MediaRecorder(combinedStream);
+      }
+    }
+
+    const activeMime = this.mediaRecorder.mimeType || mimeType || 'video/webm';
 
     this.mediaRecorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) this.chunks.push(e.data);
@@ -100,7 +103,7 @@ export class CanvasRecorder {
       clearTimeout(this.autoStopTimer);
       this.isRecording = false;
 
-      const rawBlob = new Blob(this.chunks, { type: mimeType || 'video/webm' });
+      const rawBlob = new Blob(this.chunks, { type: activeMime });
       const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 
       if (this.hasFfmpegServer) {
@@ -115,7 +118,7 @@ export class CanvasRecorder {
         }
       }
 
-      const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+      const ext = activeMime.includes('mp4') ? 'mp4' : 'webm';
       this.triggerDownload(rawBlob, `techimation-reel-${ts}.${ext}`);
       onStop?.(ext);
     };
@@ -123,6 +126,9 @@ export class CanvasRecorder {
     this.mediaRecorder.start(250);
     this.isRecording = true;
     this.startTime = Date.now();
+
+    // Wait 1 rendered frame so stream captures frame 0 cleanly
+    await new Promise((r) => requestAnimationFrame(r));
 
     this.timerId = setInterval(() => {
       const sec = Math.floor((Date.now() - this.startTime) / 1000);

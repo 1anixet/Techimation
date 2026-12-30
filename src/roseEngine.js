@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { SdfGlyphCache } from './sdfUtils.js';
 
 const THEMES = {
   crimson: {
@@ -49,71 +50,6 @@ const THEMES = {
   },
 };
 
-// Fast O(N) 1D Euclidean Squared Distance Transform (Felzenszwalb & Huttenlocher)
-function edt1d(f, n, d, v, z) {
-  let k = 0;
-  v[0] = 0;
-  z[0] = -1e20;
-  z[1] = 1e20;
-  for (let q = 1; q < n; q++) {
-    let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
-    while (s <= z[k]) {
-      k--;
-      s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
-    }
-    k++;
-    v[k] = q;
-    z[k] = s;
-    z[k + 1] = 1e20;
-  }
-  k = 0;
-  for (let q = 0; q < n; q++) {
-    while (z[k + 1] < q) k++;
-    const dx = q - v[k];
-    d[q] = dx * dx + f[v[k]];
-  }
-}
-
-function computeSdfGrid(alphaMask, size, spread = 12) {
-  const n = size * size;
-  const fIn = new Float32Array(n);
-  const fOut = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const inside = alphaMask[i] >= 128;
-    fIn[i] = inside ? 0 : 1e12;
-    fOut[i] = inside ? 1e12 : 0;
-  }
-
-  const colBuf = new Float32Array(size);
-  const rowBuf = new Float32Array(size);
-  const dBuf = new Float32Array(size);
-  const vBuf = new Int32Array(size);
-  const zBuf = new Float32Array(size + 1);
-
-  const run2d = (grid) => {
-    for (let x = 0; x < size; x++) {
-      for (let y = 0; y < size; y++) colBuf[y] = grid[y * size + x];
-      edt1d(colBuf, size, dBuf, vBuf, zBuf);
-      for (let y = 0; y < size; y++) grid[y * size + x] = dBuf[y];
-    }
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) rowBuf[x] = grid[y * size + x];
-      edt1d(rowBuf, size, dBuf, vBuf, zBuf);
-      for (let x = 0; x < size; x++) grid[y * size + x] = dBuf[x];
-    }
-  };
-
-  run2d(fIn);
-  run2d(fOut);
-
-  const out = new Uint8Array(size * size);
-  for (let i = 0; i < n; i++) {
-    const dist = Math.sqrt(fOut[i]) - Math.sqrt(fIn[i]);
-    out[i] = Math.max(0, Math.min(255, Math.round((0.5 + dist / spread) * 255)));
-  }
-  return out;
-}
-
 const SDF_TEXT_VERTEX = `
   attribute vec3 aLocalPos;
   attribute vec3 aPetalOrigin;
@@ -128,6 +64,7 @@ const SDF_TEXT_VERTEX = `
   uniform float uCharSize;
   uniform float uScreenScale;
   uniform float uWaveAmount;
+  uniform float uLightUi;
 
   varying vec2 vUv;
   varying float vPhraseOffset;
@@ -197,6 +134,10 @@ const SDF_TEXT_VERTEX = `
     vColor = aColor * (0.92 + 0.26 * shimmer);
     float depthFade = clamp(1.12 - (-mvCenter.z - 3.2) * 0.08, 0.54, 1.08);
     vColor *= depthFade;
+    if (uLightUi > 0.001) {
+      vec3 lightAdjusted = vColor * vec3(0.75, 0.56, 0.66);
+      vColor = mix(vColor, lightAdjusted, uLightUi);
+    }
     vAlpha = ease * ((partType > 1.5 && partType < 2.5) ? (0.48 + 0.45 * sin(uTime * 2.4 + aAnim.z * 12.0)) : 1.0);
 
     float glyphScale = uCharSize * aAnim.w * uScreenScale * (0.92 + 0.08 * shimmer) * (0.35 + 0.65 * ease);
@@ -404,14 +345,18 @@ export class RoseEngine {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !transparent ? false : true,
       alpha: transparent,
+      powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     });
     if (transparent) {
       this.renderer.setClearColor(0x000000, 0);
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    } else {
+      // Studio export canvas uses exact target dimensions (720p/1080p) without multiplying to 4K on Retina phones!
+      this.renderer.setPixelRatio(1);
     }
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -432,35 +377,32 @@ export class RoseEngine {
     };
 
     this.photos = [];
+    this.photoUrls = [];
     this.photoRects = [];
     this.customDrawing = null;
     this.roseGroup = new THREE.Group();
     this.scene.add(this.roseGroup);
 
-    // 1024x1024 Real Euclidean SDF Glyph Atlas (linear, no mipmaps -> razor sharp!)
     this.atlasData = new Uint8Array(1024 * 1024 * 4);
     this.atlasTex = new THREE.DataTexture(this.atlasData, 1024, 1024, THREE.RGBAFormat);
     this.atlasTex.flipY = true;
     this.atlasTex.minFilter = THREE.LinearFilter;
     this.atlasTex.magFilter = THREE.LinearFilter;
     this.atlasTex.generateMipmaps = false;
+    this.sdfCache = new SdfGlyphCache(128, 14);
 
-    this.glyphDrawCanvas = document.createElement('canvas');
-    this.glyphDrawCanvas.width = 128;
-    this.glyphDrawCanvas.height = 128;
-    this.glyphDrawCtx = this.glyphDrawCanvas.getContext('2d', { willReadFrequently: true });
-
-    // 2048x2048 High-Res Photo Atlas (up to 4 photos @ 1024x1024 each, or 1 @ 2048x2048!)
+    // 1024px Photo Atlas on mobile for low memory, 2048px on desktop
+    this.photoAtlasSize = window.innerWidth <= 860 ? 1024 : 2048;
     this.photoAtlasCanvas = document.createElement('canvas');
-    this.photoAtlasCanvas.width = 2048;
-    this.photoAtlasCanvas.height = 2048;
+    this.photoAtlasCanvas.width = this.photoAtlasSize;
+    this.photoAtlasCanvas.height = this.photoAtlasSize;
     this.photoAtlasCtx = this.photoAtlasCanvas.getContext('2d');
     this.photoAtlasTex = new THREE.CanvasTexture(this.photoAtlasCanvas);
     this.photoAtlasTex.colorSpace = THREE.SRGBColorSpace;
     this.photoAtlasTex.minFilter = THREE.LinearFilter;
     this.photoAtlasTex.magFilter = THREE.LinearFilter;
     this.photoAtlasTex.generateMipmaps = false;
-    this.photoAtlasTex.anisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
+    this.photoAtlasTex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
 
     this.phraseData = new Uint8Array(64 * 4);
     this.phraseTex = new THREE.DataTexture(this.phraseData, 64, 1, THREE.RGBAFormat);
@@ -493,6 +435,7 @@ export class RoseEngine {
       uCharSize: { value: 0.088 },
       uScreenScale: { value: 1.0 },
       uWaveAmount: { value: 1.0 },
+      uLightUi: { value: 0.0 },
       uPhotoClarity: { value: 0.8 },
       uRimColor: { value: THEMES.crimson.rim.clone() },
     };
@@ -527,25 +470,12 @@ export class RoseEngine {
       uniqueList.push('♥');
     }
 
-    // Build exact Euclidean SDF for each unique character
+    // Build exact cached Euclidean SDF for each unique character
     this.atlasData.fill(0);
-    const gctx = this.glyphDrawCtx;
     const cellSize = 128;
-    const mask = new Uint8Array(cellSize * cellSize);
 
     for (let i = 0; i < uniqueList.length; i++) {
-      gctx.clearRect(0, 0, cellSize, cellSize);
-      gctx.textAlign = 'center';
-      gctx.textBaseline = 'middle';
-      gctx.font = '800 88px "Cascadia Code", "Fira Code", Consolas, "Segoe UI Symbol", sans-serif';
-      gctx.fillStyle = '#ffffff';
-      gctx.fillText(uniqueList[i], 64, 66);
-
-      const img = gctx.getImageData(0, 0, cellSize, cellSize).data;
-      for (let p = 0; p < cellSize * cellSize; p++) {
-        mask[p] = img[p * 4 + 3];
-      }
-      const sdf = computeSdfGrid(mask, cellSize, 14);
+      const sdf = this.sdfCache.getGlyphSdf(uniqueList[i]);
 
       const atlasCol = i % 8;
       const atlasRow = Math.floor(i / 8);
@@ -604,8 +534,9 @@ export class RoseEngine {
   }
 
   rebuildPhotoAtlas() {
+    const atlasDim = this.photoAtlasSize;
     const ctx = this.photoAtlasCtx;
-    ctx.clearRect(0, 0, 2048, 2048);
+    ctx.clearRect(0, 0, atlasDim, atlasDim);
     this.photoRects = [];
 
     const list = this.photos.slice(0, 9);
@@ -615,8 +546,8 @@ export class RoseEngine {
     }
 
     const grid = list.length === 1 ? 1 : list.length <= 4 ? 2 : 3;
-    const tile = Math.floor(2048 / grid);
-    const pad = 12;
+    const tile = Math.floor(atlasDim / grid);
+    const pad = Math.max(8, Math.round(atlasDim * 0.006));
     const inner = tile - pad * 2;
 
     ctx.imageSmoothingEnabled = true;
@@ -628,14 +559,12 @@ export class RoseEngine {
       const dx = col * tile + pad;
       const dy = row * tile + pad;
 
-      // Draw photo filling its tile cleanly; store UV rect + natural aspect
       ctx.drawImage(pObj.img, dx, dy, inner, inner);
 
-      // Flip Y for CanvasTexture UV (y=0 in canvas is v=1.0 in WebGL)
-      const u0 = dx / 2048;
-      const u1 = (dx + inner) / 2048;
-      const vTop = 1 - dy / 2048;
-      const vBot = 1 - (dy + inner) / 2048;
+      const u0 = dx / atlasDim;
+      const u1 = (dx + inner) / atlasDim;
+      const vTop = 1 - dy / atlasDim;
+      const vBot = 1 - (dy + inner) / atlasDim;
       this.photoRects.push({
         rect: [u0, vBot, u1, vTop],
         aspect: pObj.naturalWidth / pObj.naturalHeight,
@@ -1367,7 +1296,7 @@ export class RoseEngine {
     ];
     for (let i = 0; i < layers.length; i++) {
       const ly = layers[i];
-      const geo = new THREE.PlaneGeometry(worldW, worldH, 68, 68);
+      const geo = new THREE.PlaneGeometry(worldW, worldH, 44, 44);
       pushSurfaceGeo(geo, [ly.z, ly.thresh, ly.shade], [0, 0, i * 0.08, 4], rect, [gridCols, gridRows]);
     }
 
@@ -1649,6 +1578,9 @@ export class RoseEngine {
     this.uniforms.uAutoBloom.value = this.settings.autoBloom ? 1.0 : 0.0;
     this.uniforms.uCharSize.value = 0.088 * this.settings.charSize;
     this.uniforms.uPhotoClarity.value = this.settings.photoClarity;
+    if (partial.lightUi !== undefined) {
+      this.uniforms.uLightUi.value = partial.lightUi ? 1.0 : 0.0;
+    }
 
     if (textChanged) {
       this.rebuildAtlasAndPhrase();
@@ -1685,8 +1617,17 @@ export class RoseEngine {
     }
   }
 
+  revokePhotoUrls() {
+    for (const u of this.photoUrls) {
+      URL.revokeObjectURL(u);
+    }
+    this.photoUrls = [];
+  }
+
   async setPhotos(files) {
+    this.revokePhotoUrls();
     const loaded = [];
+    const urls = [];
     const list = Array.from(files).filter((f) => f.type.startsWith('image/'));
 
     await Promise.all(
@@ -1694,6 +1635,7 @@ export class RoseEngine {
         (file) =>
           new Promise((resolve) => {
             const url = URL.createObjectURL(file);
+            urls.push(url);
             const img = new Image();
             img.onload = () => {
               loaded.push({
@@ -1704,7 +1646,6 @@ export class RoseEngine {
               resolve();
             };
             img.onerror = () => {
-              URL.revokeObjectURL(url);
               resolve();
             };
             img.src = url;
@@ -1712,6 +1653,7 @@ export class RoseEngine {
       )
     );
 
+    this.photoUrls = urls;
     this.photos = loaded;
     this.rebuildPhotoAtlas();
     this.rebuildGeometry();
@@ -1719,6 +1661,7 @@ export class RoseEngine {
   }
 
   clearPhotos() {
+    this.revokePhotoUrls();
     this.photos = [];
     this.rebuildPhotoAtlas();
     this.rebuildGeometry();
@@ -1727,13 +1670,15 @@ export class RoseEngine {
   start() {
     if (this.running) return;
     this.running = true;
-    const loop = () => {
+    let lastNow = performance.now();
+    const loop = (now) => {
       if (!this.running) return;
-      const dt = 0.016;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
       this.t += dt;
 
       if (this.settings.animMode === 'assemble') {
-        this.assembleTimer = Math.min(1.0, this.assembleTimer + dt * 0.24);
+        this.assembleTimer = Math.min(1.0, this.assembleTimer + dt * 0.25);
         this.uniforms.uAssemble.value = this.assembleTimer;
         this.uniforms.uWaveAmount.value = 1.0;
       } else if (this.settings.animMode === 'orbit') {
@@ -1748,13 +1693,13 @@ export class RoseEngine {
       this.uniforms.uScrollStep.value = Math.floor(this.t * this.settings.textFlow);
 
       const rotMult = this.settings.animMode === 'orbit' ? 1.8 : 1.0;
-      this.roseGroup.rotation.y += 0.0075 * this.settings.speed * rotMult;
+      this.roseGroup.rotation.y += dt * 0.46 * this.settings.speed * rotMult;
 
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
       this.rafId = requestAnimationFrame(loop);
     };
-    loop();
+    this.rafId = requestAnimationFrame(loop);
   }
 
   stop() {

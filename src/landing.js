@@ -14,7 +14,8 @@ export class LandingController {
     this.roseEngine.updateSettings({
       shape: 'rose',
       text: 'TECHIMATION • I LOVE YOU',
-      theme: 'rubyLight',
+      theme: 'crimson',
+      lightUi: true,
       animMode: 'assemble',
       speed: 0.72,
       textFlow: 3.5,
@@ -24,6 +25,7 @@ export class LandingController {
     });
 
     this.running = false;
+    this.pausedForFx = false;
     this.rafId = null;
     this.sparks = [];
     this.scrambleTimer = null;
@@ -39,8 +41,9 @@ export class LandingController {
 
   setUiTheme(mode) {
     this.uiTheme = mode === 'light' ? 'light' : 'dark';
+    // Instant zero-lag GPU uniform swap (no geometry rebuild or shader recompile!)
     this.roseEngine.updateSettings({
-      theme: this.uiTheme === 'light' ? 'rubyLight' : 'crimson',
+      lightUi: this.uiTheme === 'light',
     });
   }
 
@@ -64,12 +67,11 @@ export class LandingController {
 
   resize() {
     if (!this.bgCanvas || !this.roseCanvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // dpr=1 on ambient background characters saves 4x fill rate on mobile
     const bw = window.innerWidth;
     const bh = window.innerHeight;
-    this.bgCanvas.width = Math.floor(bw * dpr);
-    this.bgCanvas.height = Math.floor(bh * dpr);
-    this.bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.bgCanvas.width = bw;
+    this.bgCanvas.height = bh;
 
     const rect = this.roseCanvas.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
@@ -161,7 +163,9 @@ export class LandingController {
 
     const loop = () => {
       if (!this.running) return;
-      this.drawBgFrame();
+      if (!this.pausedForFx) {
+        this.drawBgFrame();
+      }
       this.rafId = requestAnimationFrame(loop);
     };
     loop();

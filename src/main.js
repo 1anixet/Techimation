@@ -31,10 +31,22 @@ const recStatus = document.getElementById('rec-status');
 
 let activeTab = 'ascii';
 let currentRatioMode = 'auto';
-let currentQuality = 1080;
+// 720p default on phones for smooth 30fps export; 1080p on desktop (user can change anytime)
+let currentQuality = window.innerWidth <= 860 ? 720 : 1080;
+const qualityEl = document.getElementById('export-quality');
+if (qualityEl) qualityEl.value = String(currentQuality);
+
 let asciiMediaSize = { width: 1080, height: 1920, type: 'demo', duration: 0 };
 let roseMediaSize = { width: 1080, height: 1920 };
 let currentCanvasSize = { width: 1080, height: 1920 };
+
+function debounce(fn, ms = 70) {
+  let id = null;
+  return (...args) => {
+    clearTimeout(id);
+    id = setTimeout(() => fn(...args), ms);
+  };
+}
 
 const recorder = new CanvasRecorder();
 
@@ -213,12 +225,20 @@ function toggleThemeAnimated(btnEl) {
   btnEl?.classList.add('spinning');
   setTimeout(() => btnEl?.classList.remove('spinning'), 420);
 
-  themeFx.trigger(btnEl, next, () => {
-    applyUiTheme(next);
-    if (landing.running) {
-      landing.runTitleScramble();
+  landing.pausedForFx = true;
+  themeFx.trigger(
+    btnEl,
+    next,
+    () => {
+      applyUiTheme(next);
+    },
+    () => {
+      landing.pausedForFx = false;
+      if (landing.running) {
+        landing.runTitleScramble();
+      }
     }
-  });
+  );
 }
 
 const savedTheme = localStorage.getItem('techimation-theme') || 'light';
@@ -369,8 +389,12 @@ document.getElementById('ascii-preset').addEventListener('change', (e) => {
   asciiEngine.updateSettings({ preset, chars: val, sequenceMode: isLove });
 });
 
+const debouncedAsciiChars = debounce((val) => {
+  asciiEngine.updateSettings({ chars: val });
+}, 70);
+
 asciiCharsInput.addEventListener('input', (e) => {
-  asciiEngine.updateSettings({ chars: e.target.value });
+  debouncedAsciiChars(e.target.value);
 });
 
 asciiSeqCheckbox.addEventListener('change', (e) => {
@@ -581,8 +605,12 @@ document.getElementById('rose-shape').addEventListener('change', (e) => {
   roseEngine.updateSettings({ shape });
 });
 
+const debouncedRoseText = debounce((val) => {
+  roseEngine.updateSettings({ text: val });
+}, 70);
+
 document.getElementById('rose-text').addEventListener('input', (e) => {
-  roseEngine.updateSettings({ text: e.target.value });
+  debouncedRoseText(e.target.value);
 });
 
 const photoCountEl = document.getElementById('rose-photo-count');
@@ -681,10 +709,12 @@ btnRecord.addEventListener('click', async () => {
   }
   const targetCanvas = activeTab === 'ascii' ? asciiCanvas : roseCanvas;
   const audioTrack = activeTab === 'ascii' ? asciiEngine.getAudioTrack() : null;
+  const bitrate = currentQuality >= 1080 ? 8_000_000 : 5_000_000;
 
   setRecordingUI('recording');
   await recorder.start(targetCanvas, {
     audioTrack,
+    bitrate,
     onTick(sec) {
       recStatus.textContent = `Recording... ${sec}s`;
     },
@@ -702,18 +732,23 @@ btnRecord.addEventListener('click', async () => {
 btnExportAuto.addEventListener('click', async () => {
   if (recorder.isRecording) return;
   const targetCanvas = activeTab === 'ascii' ? asciiCanvas : roseCanvas;
+  const bitrate = currentQuality >= 1080 ? 8_000_000 : 5_000_000;
 
   if (activeTab === 'ascii' && asciiMediaSize.type === 'video' && asciiMediaSize.duration > 0) {
-    // Export 1 exact full loop of the uploaded video with original audio
+    // Prepare frame 0 cleanly BEFORE starting recorder so exported video never starts frozen
     const audioTrack = asciiEngine.getAudioTrack();
     const total = Math.round(asciiMediaSize.duration);
     setRecordingUI('recording');
     setPlayPauseIcon(true);
+    recStatus.textContent = 'Preparing frame 0...';
+
+    await asciiEngine.prepareVideoAtStartForExport();
 
     let cancelLoopListener = null;
     await recorder.start(targetCanvas, {
       audioTrack,
       durationSec: 0,
+      bitrate,
       onTick(sec) {
         recStatus.textContent = `Exporting video... ${sec}s / ${total}s`;
       },
@@ -728,11 +763,10 @@ btnExportAuto.addEventListener('click', async () => {
       },
     });
 
-    cancelLoopListener = await asciiEngine.playSingleLoopForExport(() => {
+    cancelLoopListener = await asciiEngine.startSingleLoopPlayback(() => {
       recorder.stop();
     });
   } else {
-    // Rose or photo/demo: replay assembly if Rose and record clean 10s / 8s MP4
     const dur = activeTab === 'rose' ? 10 : 8;
     if (activeTab === 'rose') {
       roseEngine.replayAssembly();
@@ -740,6 +774,7 @@ btnExportAuto.addEventListener('click', async () => {
     setRecordingUI('recording');
     await recorder.start(targetCanvas, {
       durationSec: dur,
+      bitrate,
       onTick(sec, total) {
         recStatus.textContent = `Auto-recording... ${sec}s / ${total}s`;
       },
