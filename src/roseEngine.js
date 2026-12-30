@@ -1667,6 +1667,17 @@ export class RoseEngine {
     this.rebuildGeometry();
   }
 
+  renderExportFrame(t, assembleProgress) {
+    this.uniforms.uAssemble.value = this.settings.animMode === 'assemble' ? assembleProgress : 1.0;
+    this.uniforms.uWaveAmount.value = this.settings.animMode === 'orbit' ? 2.0 : 1.0;
+    this.uniforms.uTime.value = t;
+    this.uniforms.uScrollStep.value = Math.floor(t * this.settings.textFlow);
+    const rotMult = this.settings.animMode === 'orbit' ? 1.8 : 1.0;
+    this.roseGroup.rotation.y = t * 0.46 * this.settings.speed * rotMult;
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+
   start() {
     if (this.running) return;
     this.running = true;

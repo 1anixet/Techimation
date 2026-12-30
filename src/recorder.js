@@ -29,9 +29,10 @@ export class CanvasRecorder {
   }
 
   getCandidateMimeTypes(preferMp4Direct = false, hasAudio = false) {
+    // Use H.264 Level 4.0+ (avc1.42E028 / 640028) for 720p/1080p, NOT Level 3.0 (1E)
     const mp4Candidates = hasAudio
-      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
-      : ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'];
+      ? ['video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
+      : ['video/mp4;codecs=avc1.42E028', 'video/mp4;codecs=avc1', 'video/mp4'];
     const webmCandidates = hasAudio
       ? ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm']
       : ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];

@@ -3,6 +3,7 @@ import { RoseEngine } from './roseEngine.js';
 import { CanvasRecorder } from './recorder.js';
 import { LandingController } from './landing.js';
 import { ThemeTransitionFX } from './themeTransition.js';
+import { exportFastMp4 } from './fastExporter.js';
 
 const PRESET_RATIOS = {
   '9:16': [9, 16],
@@ -692,33 +693,64 @@ document.getElementById('rose-particles').addEventListener('change', (e) => {
   roseEngine.updateSettings({ particles: e.target.checked });
 });
 
-// Recording & Auto-Export
+// Recording & Fast Offline Export
 const downloadWrapEl = document.getElementById('download-ready-wrap');
 const downloadLinkEl = document.getElementById('download-ready-link');
+const btnSaveAs = document.getElementById('btn-save-as');
 const btnShareFile = document.getElementById('btn-share-file');
+const progressWrapEl = document.getElementById('export-progress-wrap');
+const progressBarEl = document.getElementById('export-progress-bar');
 
-function showDownloadReady(info, extLabel) {
-  if (!info || !downloadWrapEl || !downloadLinkEl) return;
-  const mb = (info.sizeBytes / (1024 * 1024)).toFixed(2);
-  downloadLinkEl.href = info.url;
-  downloadLinkEl.download = info.filename;
-  downloadLinkEl.textContent = `Save .${extLabel.toUpperCase()} (${mb} MB)`;
-  downloadWrapEl.style.display = 'flex';
+const exportModalEl = document.getElementById('export-modal');
+const exportModalTitleEl = document.getElementById('export-modal-title');
+const exportModalCloseBtn = document.getElementById('export-modal-close');
+const exportPreviewVideoEl = document.getElementById('export-preview-video');
+const exportPreviewImgEl = document.getElementById('export-preview-img');
+const modalDlLinkEl = document.getElementById('modal-dl-link');
+const modalSaveAsBtn = document.getElementById('modal-save-as');
+const modalShareBtn = document.getElementById('modal-share');
 
-  // Show native Share button on mobile browsers that support File sharing
-  if (navigator.canShare && info.blob) {
-    try {
-      const testFile = new File([info.blob], info.filename, { type: info.blob.type });
-      btnShareFile.style.display = navigator.canShare({ files: [testFile] }) ? 'inline-flex' : 'none';
-    } catch {
-      btnShareFile.style.display = 'none';
-    }
+let fastExportActive = false;
+let fastExportCancel = false;
+
+function setProgress(pct) {
+  if (!progressWrapEl || !progressBarEl) return;
+  if (pct === null) {
+    progressWrapEl.style.display = 'none';
+    progressBarEl.style.width = '0%';
   } else {
-    btnShareFile.style.display = 'none';
+    progressWrapEl.style.display = 'block';
+    progressBarEl.style.width = `${Math.max(0, Math.min(100, pct))}%`;
   }
 }
 
-btnShareFile?.addEventListener('click', async () => {
+async function saveWithPicker(blob, filename) {
+  if (typeof window.showSaveFilePicker !== 'function') return false;
+  try {
+    const ext = filename.split('.').pop() || 'mp4';
+    const handle = await window.showSaveFilePicker({
+      suggestedName: filename,
+      types: [
+        {
+          description: ext === 'png' ? 'PNG Image' : 'Video File',
+          accept: { [blob.type || 'video/mp4']: [`.${ext}`] },
+        },
+      ],
+    });
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    recStatus.textContent = `Saved ${filename} to chosen folder!`;
+    return true;
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      recStatus.textContent = 'Save As failed — try Download button.';
+    }
+    return false;
+  }
+}
+
+async function shareLastFile() {
   if (!recorder.lastBlob || !navigator.share) return;
   try {
     const file = new File([recorder.lastBlob], recorder.lastFilename, { type: recorder.lastBlob.type });
@@ -726,15 +758,88 @@ btnShareFile?.addEventListener('click', async () => {
   } catch {
     // User cancelled share sheet
   }
+}
+
+function showDownloadReady(info, extLabel, openModal = true) {
+  if (!info || !downloadWrapEl || !downloadLinkEl) return;
+  const mb = (info.sizeBytes / (1024 * 1024)).toFixed(2);
+  const label = `Save .${extLabel.toUpperCase()} (${mb} MB)`;
+
+  downloadLinkEl.href = info.url;
+  downloadLinkEl.download = info.filename;
+  downloadLinkEl.textContent = label;
+  downloadWrapEl.style.display = 'flex';
+
+  const hasPicker = typeof window.showSaveFilePicker === 'function';
+  if (btnSaveAs) btnSaveAs.style.display = hasPicker ? 'inline-flex' : 'none';
+  if (modalSaveAsBtn) modalSaveAsBtn.style.display = hasPicker ? 'inline-flex' : 'none';
+
+  let canShare = false;
+  if (navigator.canShare && info.blob) {
+    try {
+      const testFile = new File([info.blob], info.filename, { type: info.blob.type });
+      canShare = navigator.canShare({ files: [testFile] });
+    } catch {
+      canShare = false;
+    }
+  }
+  if (btnShareFile) btnShareFile.style.display = canShare ? 'inline-flex' : 'none';
+  if (modalShareBtn) modalShareBtn.style.display = canShare ? 'inline-flex' : 'none';
+
+  if (openModal && exportModalEl) {
+    exportModalTitleEl.textContent = `Export Ready (${mb} MB • .${extLabel.toUpperCase()})`;
+    modalDlLinkEl.href = info.url;
+    modalDlLinkEl.download = info.filename;
+    modalDlLinkEl.textContent = `Download .${extLabel.toUpperCase()}`;
+
+    if (extLabel === 'png') {
+      exportPreviewVideoEl.style.display = 'none';
+      exportPreviewVideoEl.pause();
+      exportPreviewVideoEl.removeAttribute('src');
+      exportPreviewImgEl.src = info.url;
+      exportPreviewImgEl.style.display = 'block';
+    } else {
+      exportPreviewImgEl.style.display = 'none';
+      exportPreviewVideoEl.src = info.url;
+      exportPreviewVideoEl.style.display = 'block';
+      exportPreviewVideoEl.play().catch(() => {});
+    }
+    exportModalEl.style.display = 'grid';
+  }
+}
+
+exportModalCloseBtn?.addEventListener('click', () => {
+  exportModalEl.style.display = 'none';
+  exportPreviewVideoEl.pause();
+});
+exportModalEl?.addEventListener('click', (e) => {
+  if (e.target === exportModalEl) {
+    exportModalEl.style.display = 'none';
+    exportPreviewVideoEl.pause();
+  }
 });
 
+btnSaveAs?.addEventListener('click', () => {
+  if (recorder.lastBlob) saveWithPicker(recorder.lastBlob, recorder.lastFilename);
+});
+modalSaveAsBtn?.addEventListener('click', () => {
+  if (recorder.lastBlob) saveWithPicker(recorder.lastBlob, recorder.lastFilename);
+});
+btnShareFile?.addEventListener('click', shareLastFile);
+modalShareBtn?.addEventListener('click', shareLastFile);
+
 function setRecordingUI(state) {
-  // state: 'idle' | 'recording' | 'processing'
-  btnExportAuto.disabled = state !== 'idle';
-  btnRecord.disabled = state === 'processing';
+  // state: 'idle' | 'recording' | 'fast-export' | 'processing'
+  btnExportAuto.disabled = state === 'recording' || state === 'processing';
+  btnRecord.disabled = state === 'fast-export' || state === 'processing';
   btnRecord.textContent =
     state === 'recording' ? 'Stop & Save' : state === 'processing' ? 'Encoding MP4...' : 'Manual Rec';
   btnRecord.classList.toggle('recording', state === 'recording');
+  if (state === 'fast-export') {
+    btnExportAuto.textContent = 'Cancel Export';
+  } else if (state === 'idle') {
+    updateAutoExportLabel();
+  }
 }
 
 btnRecord.addEventListener('click', async () => {
@@ -761,7 +866,7 @@ btnRecord.addEventListener('click', async () => {
       },
       onStop(ext, info) {
         setRecordingUI('idle');
-        showDownloadReady(info, ext);
+        showDownloadReady(info, ext, true);
         recStatus.textContent = `Ready ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
       },
       onError(msg) {
@@ -776,13 +881,88 @@ btnRecord.addEventListener('click', async () => {
 });
 
 btnExportAuto.addEventListener('click', async () => {
+  if (fastExportActive) {
+    fastExportCancel = true;
+    return;
+  }
   if (recorder.isRecording) return;
-  const targetCanvas = activeTab === 'ascii' ? asciiCanvas : roseCanvas;
-  const bitrate = currentQuality >= 1080 ? 8_000_000 : 5_000_000;
 
+  const targetCanvas = activeTab === 'ascii' ? asciiCanvas : roseCanvas;
+  const bitrate = currentQuality >= 1080 ? 7_500_000 : 4_500_000;
   if (downloadWrapEl) downloadWrapEl.style.display = 'none';
 
-  if (activeTab === 'ascii' && asciiMediaSize.type === 'video' && asciiMediaSize.duration > 0) {
+  // 1. Try Ultra-Fast Hardware WebCodecs MP4 Export first (3x-6x faster than real time!)
+  fastExportActive = true;
+  fastExportCancel = false;
+  setRecordingUI('fast-export');
+  setProgress(1);
+
+  const isVideoUpload = activeTab === 'ascii' && asciiMediaSize.type === 'video' && asciiMediaSize.duration > 0;
+  const durationSec = isVideoUpload
+    ? asciiMediaSize.duration
+    : activeTab === 'rose'
+    ? 10
+    : 8;
+  const fps = 24;
+  const totalFrames = Math.max(1, Math.round(durationSec * fps));
+
+  try {
+    if (activeTab === 'rose') {
+      roseEngine.stop();
+    } else {
+      asciiEngine.stop();
+    }
+
+    const mp4Blob = await exportFastMp4({
+      canvas: targetCanvas,
+      totalFrames,
+      fps,
+      bitrate,
+      audioFile: isVideoUpload ? asciiEngine.currentFile : null,
+      maxDurationSec: durationSec,
+      shouldCancel: () => fastExportCancel,
+      onProgress: (pct, msg) => {
+        setProgress(pct);
+        recStatus.textContent = msg;
+      },
+      renderFrameAt: async (frameIdx, total, targetFps) => {
+        const t = frameIdx / targetFps;
+        if (activeTab === 'rose') {
+          const assembleProg = Math.min(1, t * 0.28);
+          roseEngine.renderExportFrame(t, assembleProg);
+        } else {
+          await asciiEngine.seekAndRenderFrame(t, 1 / targetFps);
+        }
+      },
+    });
+
+    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const info = recorder.triggerDownload(mp4Blob, `techimation-reel-${ts}.mp4`);
+    setProgress(null);
+    fastExportActive = false;
+    setRecordingUI('idle');
+    showDownloadReady(info, 'mp4', true);
+    recStatus.textContent = `Exported ${currentCanvasSize.width}×${currentCanvasSize.height} (.mp4)!`;
+
+    if (activeTab === 'rose') roseEngine.start();
+    else asciiEngine.start();
+    return;
+  } catch (err) {
+    setProgress(null);
+    fastExportActive = false;
+    if (activeTab === 'rose') roseEngine.start();
+    else asciiEngine.start();
+
+    if (err?.message === 'Export cancelled') {
+      setRecordingUI('idle');
+      recStatus.textContent = 'Export cancelled';
+      return;
+    }
+    // Fallback cleanly to MediaRecorder if WebCodecs isn't supported in this browser
+  }
+
+  // 2. Fallback: Real-time MediaRecorder (for browsers without WebCodecs H.264)
+  if (isVideoUpload) {
     const audioTrack = asciiEngine.getAudioTrack();
     const total = Math.round(asciiMediaSize.duration);
     setRecordingUI('recording');
@@ -807,7 +987,7 @@ btnExportAuto.addEventListener('click', async () => {
         },
         onStop(ext, info) {
           setRecordingUI('idle');
-          showDownloadReady(info, ext);
+          showDownloadReady(info, ext, true);
           recStatus.textContent = `Ready ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
         },
         onError(msg) {
@@ -844,7 +1024,7 @@ btnExportAuto.addEventListener('click', async () => {
         },
         onStop(ext, info) {
           setRecordingUI('idle');
-          showDownloadReady(info, ext);
+          showDownloadReady(info, ext, true);
           recStatus.textContent = `Ready ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
         },
         onError(msg) {
@@ -862,7 +1042,7 @@ btnExportAuto.addEventListener('click', async () => {
 document.getElementById('btn-snap').addEventListener('click', () => {
   const targetCanvas = activeTab === 'ascii' ? asciiCanvas : roseCanvas;
   recorder.snapshot(targetCanvas, (info) => {
-    showDownloadReady(info, 'png');
+    showDownloadReady(info, 'png', true);
     recStatus.textContent = 'Snapshot ready!';
   });
 });

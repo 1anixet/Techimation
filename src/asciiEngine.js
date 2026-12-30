@@ -217,6 +217,7 @@ export class AsciiEngine {
     this.imageEl = null;
     this.webcamStream = null;
     this.currentObjectUrl = null;
+    this.currentFile = null;
 
     this.audioCtx = null;
     this.audioSource = null;
@@ -485,6 +486,7 @@ export class AsciiEngine {
   useDemo() {
     this.stopWebcam();
     this.videoEl.pause();
+    this.currentFile = null;
     this.mode = 'demo';
     this.sourceWidth = 1080;
     this.sourceHeight = 1920;
@@ -507,6 +509,7 @@ export class AsciiEngine {
 
     const url = URL.createObjectURL(file);
     this.currentObjectUrl = url;
+    this.currentFile = file;
 
     if (file.type.startsWith('video/')) {
       this.videoEl.srcObject = null;
@@ -625,6 +628,30 @@ export class AsciiEngine {
     if (this.mode === 'video') {
       this.videoEl.currentTime = Math.max(0, Math.min(this.videoEl.duration || 0, timeSec));
     }
+  }
+
+  async seekAndRenderFrame(timeSec, dt) {
+    if (this.mode === 'video') {
+      this.videoEl.pause();
+      const targetTime = Math.max(0, Math.min((this.videoEl.duration || 0) - 0.01, timeSec));
+      if (Math.abs(this.videoEl.currentTime - targetTime) > 0.002) {
+        await new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            this.videoEl.removeEventListener('seeked', finish);
+            resolve();
+          };
+          const timer = setTimeout(finish, 300);
+          this.videoEl.addEventListener('seeked', finish);
+          this.videoEl.currentTime = targetTime;
+        });
+      }
+      if (this.videoTex) this.videoTex.needsUpdate = true;
+    }
+    this.renderFrame(dt);
   }
 
   async prepareVideoAtStartForExport() {
