@@ -630,6 +630,9 @@ export class AsciiEngine {
   async prepareVideoAtStartForExport() {
     if (this.mode !== 'video') return;
     this.ensureAudioGraph();
+    if (this.audioCtx?.state === 'suspended') {
+      await this.audioCtx.resume().catch(() => {});
+    }
     this.videoEl.pause();
     this.videoEl.loop = false;
 
@@ -648,21 +651,37 @@ export class AsciiEngine {
         this.videoEl.currentTime = 0;
       });
     }
-    // Render exact frame 0 before recording begins
     this.renderFrame(0.016);
   }
 
   async startSingleLoopPlayback(onEnded) {
     if (this.mode !== 'video') return () => {};
+    let finished = false;
+    let safetyTimer = null;
+
     const handleEnded = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(safetyTimer);
       this.videoEl.removeEventListener('ended', handleEnded);
       this.videoEl.loop = true;
       this.videoEl.play().catch(() => {});
       onEnded?.();
     };
+
+    const durMs = Math.ceil((this.videoEl.duration || 10) * 1000) + 1500;
+    safetyTimer = setTimeout(handleEnded, durMs);
     this.videoEl.addEventListener('ended', handleEnded);
-    await this.videoEl.play();
+
+    try {
+      await this.videoEl.play();
+    } catch {
+      handleEnded();
+    }
+
     return () => {
+      finished = true;
+      clearTimeout(safetyTimer);
       this.videoEl.removeEventListener('ended', handleEnded);
       this.videoEl.loop = true;
     };

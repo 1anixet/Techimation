@@ -680,6 +680,22 @@ input[type="range"] {
   min-height: 16px;
 }
 
+.download-ready-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.btn-download {
+  background: #15803d;
+  color: #ffffff;
+  border-color: #15803d;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .stage {
   flex: 1;
   display: flex;

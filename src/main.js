@@ -693,6 +693,41 @@ document.getElementById('rose-particles').addEventListener('change', (e) => {
 });
 
 // Recording & Auto-Export
+const downloadWrapEl = document.getElementById('download-ready-wrap');
+const downloadLinkEl = document.getElementById('download-ready-link');
+const btnShareFile = document.getElementById('btn-share-file');
+
+function showDownloadReady(info, extLabel) {
+  if (!info || !downloadWrapEl || !downloadLinkEl) return;
+  const mb = (info.sizeBytes / (1024 * 1024)).toFixed(2);
+  downloadLinkEl.href = info.url;
+  downloadLinkEl.download = info.filename;
+  downloadLinkEl.textContent = `Save .${extLabel.toUpperCase()} (${mb} MB)`;
+  downloadWrapEl.style.display = 'flex';
+
+  // Show native Share button on mobile browsers that support File sharing
+  if (navigator.canShare && info.blob) {
+    try {
+      const testFile = new File([info.blob], info.filename, { type: info.blob.type });
+      btnShareFile.style.display = navigator.canShare({ files: [testFile] }) ? 'inline-flex' : 'none';
+    } catch {
+      btnShareFile.style.display = 'none';
+    }
+  } else {
+    btnShareFile.style.display = 'none';
+  }
+}
+
+btnShareFile?.addEventListener('click', async () => {
+  if (!recorder.lastBlob || !navigator.share) return;
+  try {
+    const file = new File([recorder.lastBlob], recorder.lastFilename, { type: recorder.lastBlob.type });
+    await navigator.share({ files: [file], title: 'Techimation Export' });
+  } catch {
+    // User cancelled share sheet
+  }
+});
+
 function setRecordingUI(state) {
   // state: 'idle' | 'recording' | 'processing'
   btnExportAuto.disabled = state !== 'idle';
@@ -711,22 +746,33 @@ btnRecord.addEventListener('click', async () => {
   const audioTrack = activeTab === 'ascii' ? asciiEngine.getAudioTrack() : null;
   const bitrate = currentQuality >= 1080 ? 8_000_000 : 5_000_000;
 
+  if (downloadWrapEl) downloadWrapEl.style.display = 'none';
   setRecordingUI('recording');
-  await recorder.start(targetCanvas, {
-    audioTrack,
-    bitrate,
-    onTick(sec) {
-      recStatus.textContent = `Recording... ${sec}s`;
-    },
-    onProcessing(msg) {
-      setRecordingUI('processing');
-      recStatus.textContent = msg;
-    },
-    onStop(ext) {
-      setRecordingUI('idle');
-      recStatus.textContent = `Saved ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
-    },
-  });
+  try {
+    await recorder.start(targetCanvas, {
+      audioTrack,
+      bitrate,
+      onTick(sec) {
+        recStatus.textContent = `Recording... ${sec}s`;
+      },
+      onProcessing(msg) {
+        setRecordingUI('processing');
+        recStatus.textContent = msg;
+      },
+      onStop(ext, info) {
+        setRecordingUI('idle');
+        showDownloadReady(info, ext);
+        recStatus.textContent = `Ready ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
+      },
+      onError(msg) {
+        setRecordingUI('idle');
+        recStatus.textContent = msg;
+      },
+    });
+  } catch (err) {
+    setRecordingUI('idle');
+    recStatus.textContent = err?.message || 'Could not start recording.';
+  }
 });
 
 btnExportAuto.addEventListener('click', async () => {
@@ -734,63 +780,89 @@ btnExportAuto.addEventListener('click', async () => {
   const targetCanvas = activeTab === 'ascii' ? asciiCanvas : roseCanvas;
   const bitrate = currentQuality >= 1080 ? 8_000_000 : 5_000_000;
 
+  if (downloadWrapEl) downloadWrapEl.style.display = 'none';
+
   if (activeTab === 'ascii' && asciiMediaSize.type === 'video' && asciiMediaSize.duration > 0) {
-    // Prepare frame 0 cleanly BEFORE starting recorder so exported video never starts frozen
     const audioTrack = asciiEngine.getAudioTrack();
     const total = Math.round(asciiMediaSize.duration);
     setRecordingUI('recording');
     setPlayPauseIcon(true);
     recStatus.textContent = 'Preparing frame 0...';
 
-    await asciiEngine.prepareVideoAtStartForExport();
-
     let cancelLoopListener = null;
-    await recorder.start(targetCanvas, {
-      audioTrack,
-      durationSec: 0,
-      bitrate,
-      onTick(sec) {
-        recStatus.textContent = `Exporting video... ${sec}s / ${total}s`;
-      },
-      onProcessing(msg) {
-        cancelLoopListener?.();
-        setRecordingUI('processing');
-        recStatus.textContent = msg;
-      },
-      onStop(ext) {
-        setRecordingUI('idle');
-        recStatus.textContent = `Exported ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
-      },
-    });
+    try {
+      await asciiEngine.prepareVideoAtStartForExport();
 
-    cancelLoopListener = await asciiEngine.startSingleLoopPlayback(() => {
-      recorder.stop();
-    });
+      await recorder.start(targetCanvas, {
+        audioTrack,
+        durationSec: 0,
+        bitrate,
+        onTick(sec) {
+          recStatus.textContent = `Exporting video... ${sec}s / ${total}s`;
+        },
+        onProcessing(msg) {
+          cancelLoopListener?.();
+          setRecordingUI('processing');
+          recStatus.textContent = msg;
+        },
+        onStop(ext, info) {
+          setRecordingUI('idle');
+          showDownloadReady(info, ext);
+          recStatus.textContent = `Ready ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
+        },
+        onError(msg) {
+          cancelLoopListener?.();
+          setRecordingUI('idle');
+          recStatus.textContent = msg;
+        },
+      });
+
+      cancelLoopListener = await asciiEngine.startSingleLoopPlayback(() => {
+        recorder.stop();
+      });
+    } catch (err) {
+      cancelLoopListener?.();
+      setRecordingUI('idle');
+      recStatus.textContent = err?.message || 'Video export failed.';
+    }
   } else {
     const dur = activeTab === 'rose' ? 10 : 8;
     if (activeTab === 'rose') {
       roseEngine.replayAssembly();
     }
     setRecordingUI('recording');
-    await recorder.start(targetCanvas, {
-      durationSec: dur,
-      bitrate,
-      onTick(sec, total) {
-        recStatus.textContent = `Auto-recording... ${sec}s / ${total}s`;
-      },
-      onProcessing(msg) {
-        setRecordingUI('processing');
-        recStatus.textContent = msg;
-      },
-      onStop(ext) {
-        setRecordingUI('idle');
-        recStatus.textContent = `Exported ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
-      },
-    });
+    try {
+      await recorder.start(targetCanvas, {
+        durationSec: dur,
+        bitrate,
+        onTick(sec, total) {
+          recStatus.textContent = `Auto-recording... ${sec}s / ${total}s`;
+        },
+        onProcessing(msg) {
+          setRecordingUI('processing');
+          recStatus.textContent = msg;
+        },
+        onStop(ext, info) {
+          setRecordingUI('idle');
+          showDownloadReady(info, ext);
+          recStatus.textContent = `Ready ${currentCanvasSize.width}×${currentCanvasSize.height} (.${ext})!`;
+        },
+        onError(msg) {
+          setRecordingUI('idle');
+          recStatus.textContent = msg;
+        },
+      });
+    } catch (err) {
+      setRecordingUI('idle');
+      recStatus.textContent = err?.message || 'Recording failed.';
+    }
   }
 });
 
 document.getElementById('btn-snap').addEventListener('click', () => {
   const targetCanvas = activeTab === 'ascii' ? asciiCanvas : roseCanvas;
-  recorder.snapshot(targetCanvas);
+  recorder.snapshot(targetCanvas, (info) => {
+    showDownloadReady(info, 'png');
+    recStatus.textContent = 'Snapshot ready!';
+  });
 });
