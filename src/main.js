@@ -712,6 +712,7 @@ const modalShareBtn = document.getElementById('modal-share');
 
 let fastExportActive = false;
 let fastExportCancel = false;
+let previewBlobUrl = null;
 
 function setProgress(pct) {
   if (!progressWrapEl || !progressBarEl) return;
@@ -779,15 +780,21 @@ function showDownloadReady(info, extLabel, openModal = true) {
     modalDlLinkEl.download = info.filename;
     modalDlLinkEl.textContent = `Download .${extLabel.toUpperCase()}`;
 
+    if (previewBlobUrl) {
+      URL.revokeObjectURL(previewBlobUrl);
+      previewBlobUrl = null;
+    }
+    previewBlobUrl = URL.createObjectURL(info.blob);
+
     if (extLabel === 'png') {
       exportPreviewVideoEl.style.display = 'none';
       exportPreviewVideoEl.pause();
       exportPreviewVideoEl.removeAttribute('src');
-      exportPreviewImgEl.src = info.url;
+      exportPreviewImgEl.src = previewBlobUrl;
       exportPreviewImgEl.style.display = 'block';
     } else {
       exportPreviewImgEl.style.display = 'none';
-      exportPreviewVideoEl.src = info.url;
+      exportPreviewVideoEl.src = previewBlobUrl;
       exportPreviewVideoEl.style.display = 'block';
       exportPreviewVideoEl.play().catch(() => {});
     }
@@ -866,7 +873,8 @@ btnExportAuto.addEventListener('click', async () => {
   if (recorder.isRecording) return;
 
   const targetCanvas = activeTab === 'ascii' ? asciiCanvas : roseCanvas;
-  const bitrate = currentQuality >= 1080 ? 7_500_000 : 4_500_000;
+  const isMobile = window.innerWidth <= 860;
+  const bitrate = currentQuality >= 1080 ? 7_500_000 : isMobile ? 3_500_000 : 4_500_000;
   if (downloadWrapEl) downloadWrapEl.style.display = 'none';
 
   // 1. Try Ultra-Fast Hardware WebCodecs MP4 Export first (3x-6x faster than real time!)
