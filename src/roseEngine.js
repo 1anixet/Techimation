@@ -1595,6 +1595,7 @@ export class RoseEngine {
   }
 
   replayAssembly() {
+    this.settings.animMode = 'assemble';
     this.assembleTimer = 0;
     this.uniforms.uAssemble.value = 0;
   }

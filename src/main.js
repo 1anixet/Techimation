@@ -373,6 +373,7 @@ btnMuteVid.addEventListener('click', () => {
 document.getElementById('ascii-file').addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   if (file) asciiEngine.loadFile(file);
+  e.target.value = '';
 });
 
 document.getElementById('ascii-webcam').addEventListener('click', () => asciiEngine.useWebcam());
@@ -632,6 +633,7 @@ async function handleRosePhotosUpload(files) {
 
 document.getElementById('rose-photos').addEventListener('change', (e) => {
   if (e.target.files?.length) handleRosePhotosUpload(e.target.files);
+  e.target.value = '';
 });
 
 clearPhotosBtn.addEventListener('click', () => {
@@ -648,6 +650,7 @@ document.getElementById('rose-anim').addEventListener('change', (e) => {
 });
 
 document.getElementById('rose-replay').addEventListener('click', () => {
+  document.getElementById('rose-anim').value = 'assemble';
   roseEngine.replayAssembly();
 });
 
@@ -696,8 +699,6 @@ document.getElementById('rose-particles').addEventListener('change', (e) => {
 // Recording & Fast Offline Export
 const downloadWrapEl = document.getElementById('download-ready-wrap');
 const downloadLinkEl = document.getElementById('download-ready-link');
-const btnSaveAs = document.getElementById('btn-save-as');
-const btnShareFile = document.getElementById('btn-share-file');
 const progressWrapEl = document.getElementById('export-progress-wrap');
 const progressBarEl = document.getElementById('export-progress-bar');
 
@@ -707,7 +708,6 @@ const exportModalCloseBtn = document.getElementById('export-modal-close');
 const exportPreviewVideoEl = document.getElementById('export-preview-video');
 const exportPreviewImgEl = document.getElementById('export-preview-img');
 const modalDlLinkEl = document.getElementById('modal-dl-link');
-const modalSaveAsBtn = document.getElementById('modal-save-as');
 const modalShareBtn = document.getElementById('modal-share');
 
 let fastExportActive = false;
@@ -724,32 +724,6 @@ function setProgress(pct) {
   }
 }
 
-async function saveWithPicker(blob, filename) {
-  if (typeof window.showSaveFilePicker !== 'function') return false;
-  try {
-    const ext = filename.split('.').pop() || 'mp4';
-    const handle = await window.showSaveFilePicker({
-      suggestedName: filename,
-      types: [
-        {
-          description: ext === 'png' ? 'PNG Image' : 'Video File',
-          accept: { [blob.type || 'video/mp4']: [`.${ext}`] },
-        },
-      ],
-    });
-    const writable = await handle.createWritable();
-    await writable.write(blob);
-    await writable.close();
-    recStatus.textContent = `Saved ${filename} to chosen folder!`;
-    return true;
-  } catch (err) {
-    if (err?.name !== 'AbortError') {
-      recStatus.textContent = 'Save As failed — try Download button.';
-    }
-    return false;
-  }
-}
-
 async function shareLastFile() {
   if (!recorder.lastBlob || !navigator.share) return;
   try {
@@ -760,19 +734,33 @@ async function shareLastFile() {
   }
 }
 
+function handleSmartDownloadClick(e) {
+  // On iOS Safari, <a download> on blob: URLs doesn't save to Photos; use native Share sheet when available
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  if (isIos && navigator.canShare && recorder.lastBlob) {
+    try {
+      const testFile = new File([recorder.lastBlob], recorder.lastFilename, { type: recorder.lastBlob.type });
+      if (navigator.canShare({ files: [testFile] })) {
+        e.preventDefault();
+        shareLastFile();
+      }
+    } catch {}
+  }
+}
+
+downloadLinkEl?.addEventListener('click', handleSmartDownloadClick);
+modalDlLinkEl?.addEventListener('click', handleSmartDownloadClick);
+modalShareBtn?.addEventListener('click', shareLastFile);
+
 function showDownloadReady(info, extLabel, openModal = true) {
   if (!info || !downloadWrapEl || !downloadLinkEl) return;
   const mb = (info.sizeBytes / (1024 * 1024)).toFixed(2);
-  const label = `Save .${extLabel.toUpperCase()} (${mb} MB)`;
+  const label = `Download .${extLabel.toUpperCase()} (${mb} MB)`;
 
   downloadLinkEl.href = info.url;
   downloadLinkEl.download = info.filename;
   downloadLinkEl.textContent = label;
   downloadWrapEl.style.display = 'flex';
-
-  const hasPicker = typeof window.showSaveFilePicker === 'function';
-  if (btnSaveAs) btnSaveAs.style.display = hasPicker ? 'inline-flex' : 'none';
-  if (modalSaveAsBtn) modalSaveAsBtn.style.display = hasPicker ? 'inline-flex' : 'none';
 
   let canShare = false;
   if (navigator.canShare && info.blob) {
@@ -783,7 +771,6 @@ function showDownloadReady(info, extLabel, openModal = true) {
       canShare = false;
     }
   }
-  if (btnShareFile) btnShareFile.style.display = canShare ? 'inline-flex' : 'none';
   if (modalShareBtn) modalShareBtn.style.display = canShare ? 'inline-flex' : 'none';
 
   if (openModal && exportModalEl) {
@@ -818,15 +805,6 @@ exportModalEl?.addEventListener('click', (e) => {
     exportPreviewVideoEl.pause();
   }
 });
-
-btnSaveAs?.addEventListener('click', () => {
-  if (recorder.lastBlob) saveWithPicker(recorder.lastBlob, recorder.lastFilename);
-});
-modalSaveAsBtn?.addEventListener('click', () => {
-  if (recorder.lastBlob) saveWithPicker(recorder.lastBlob, recorder.lastFilename);
-});
-btnShareFile?.addEventListener('click', shareLastFile);
-modalShareBtn?.addEventListener('click', shareLastFile);
 
 function setRecordingUI(state) {
   // state: 'idle' | 'recording' | 'fast-export' | 'processing'

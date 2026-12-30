@@ -29,7 +29,10 @@ export class CanvasRecorder {
   }
 
   getCandidateMimeTypes(preferMp4Direct = false, hasAudio = false) {
-    // Use H.264 Level 4.0+ (avc1.42E028 / 640028) for 720p/1080p, NOT Level 3.0 (1E)
+    const isSafari =
+      typeof navigator !== 'undefined' &&
+      /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
     const mp4Candidates = hasAudio
       ? ['video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4']
       : ['video/mp4;codecs=avc1.42E028', 'video/mp4;codecs=avc1', 'video/mp4'];
@@ -37,7 +40,8 @@ export class CanvasRecorder {
       ? ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm']
       : ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];
 
-    const list = preferMp4Direct && !this.disableDirectMp4
+    // On Chrome/Android/Firefox MediaRecorder fallback, WebM is 100% reliable; Safari uses MP4
+    const list = (preferMp4Direct && isSafari && !this.disableDirectMp4)
       ? [...mp4Candidates, ...webmCandidates]
       : [...webmCandidates, ...mp4Candidates];
 

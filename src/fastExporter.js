@@ -6,6 +6,7 @@ const H264_CODECS = [
   'avc1.4d0028', // Main L4.0
   'avc1.42E028', // Constrained Baseline L4.0
   'avc1.42001f', // Baseline L3.1 (720p)
+  'avc1.420033', // Baseline L5.1
 ];
 
 const configCache = new Map();
@@ -19,24 +20,26 @@ export async function findSupportedVideoEncoderConfig(width, height, fps, bitrat
     return cached ? { ...cached, bitrate } : null;
   }
 
-  for (const codec of H264_CODECS) {
-    const cfg = {
-      codec,
-      width,
-      height,
-      bitrate,
-      framerate: fps,
-      hardwareAcceleration: 'no-preference',
-      avc: { format: 'avc' },
-    };
-    try {
-      const res = await VideoEncoder.isConfigSupported(cfg);
-      if (res?.supported) {
-        configCache.set(cacheKey, res.config || cfg);
-        return res.config || cfg;
+  for (const accel of ['no-preference', 'prefer-software']) {
+    for (const codec of H264_CODECS) {
+      const cfg = {
+        codec,
+        width,
+        height,
+        bitrate,
+        framerate: fps,
+        hardwareAcceleration: accel,
+        avc: { format: 'avc' },
+      };
+      try {
+        const res = await VideoEncoder.isConfigSupported(cfg);
+        if (res?.supported) {
+          configCache.set(cacheKey, res.config || cfg);
+          return res.config || cfg;
+        }
+      } catch {
+        // Try next codec/acceleration
       }
-    } catch {
-      // Try next codec
     }
   }
   configCache.set(cacheKey, null);
